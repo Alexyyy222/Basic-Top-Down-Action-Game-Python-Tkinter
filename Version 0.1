@@ -1,0 +1,391 @@
+import tkinter as tk
+import random
+
+
+
+
+# very useful variable for the level up window
+time = 1 # not used any more
+pause = False # veerrrryyyyyyyyy useful now!!!!!!
+
+
+
+
+# Initial state
+snake_x, snake_y = 200, 200
+cooldown = 500
+direction = "Stop"  # should of started on up x 10000 would be kinda funny
+can_attack = True
+sword_side = "Right"
+sword_in_inventory = False
+player_health = 100
+player_max_health = 100
+health_bar_width = 200
+speed = 10
+damage = 1
+xp = 1
+level_requirement = 1
+level = 1
+attack_upgrade = 2
+
+
+# power ups in the game
+power_up_x = 100
+power_up_y = 100
+power_up_have = False 
+
+
+enemy_x, enemy_y = 100, 100
+enemy_alive = True
+enemy_health = 1
+enemy_speed = 5
+
+
+def change_dir(event):
+    global direction
+    # Update direction based on the key pressed (event.keysym) antoher thing that i can not forget
+    direction = event.keysym
+
+
+def move_snake():
+    global snake_x, snake_y
+    if pause == False:
+        canvas.delete("player")
+       
+        # Update coordinates based on current direction alex please dont mess this up we kinda need this to work or say by to the polayer being on the screen
+        if direction == "w" and snake_y > 0: snake_y -= speed
+        elif direction == "s" and snake_y < 380: snake_y += speed
+        elif direction == "a" and snake_x > 0: snake_x -= speed
+        elif direction == "d" and snake_x < 380: snake_x += speed
+        elif direction == "Down" and snake_y < 380: snake_y += speed
+        elif direction == "Up" and snake_y > 0: snake_y -= speed
+        elif direction == "Right" and snake_x < 380: snake_x += speed
+        elif direction == "Left" and snake_x > 0: snake_x -= speed
+
+        canvas.create_oval(snake_x, snake_y, snake_x + 20, snake_y + 20, fill='green', tags='player')
+       
+        root.after((100 * time), move_snake)
+    else:
+        pass
+
+
+def enemy_spawn():
+    global enemy_x, enemy_y
+    if pause == False:
+        canvas.create_oval(enemy_x, enemy_y, enemy_x + 20, enemy_y + 20, fill='red', tags='enemy')
+    else:
+        pass
+
+
+def power_up_spawner():
+    global power_up_x, power_up_y
+    power_up_x = random.randint(10, 380)
+    power_up_y = random.randint(10, 380)
+    canvas.create_oval(power_up_x, power_up_y, power_up_x + 15, power_up_y + 15, fill='yellow', tags='power_up')
+    power_up_get()
+
+
+def power_up_get():
+    global power_up_have, damage, power_up_x, power_up_y 
+    if abs(snake_x - power_up_x) < 60 and abs(snake_y - power_up_y) < 60 and power_up_have == False:
+        power_up_have = True
+        damage = damage * 2
+        print(damage)
+        canvas.delete('power_up')
+        power_up_x = 1000
+        power_up_y = 1000 
+        root.after(3000, power_up_remove)
+    root.after(1, power_up_get)
+
+
+def power_up_remove():
+    global power_up_have, damage 
+    power_up_have = False
+    damage = damage // 2
+    root.after(1000, power_up_spawner)
+
+
+
+def enemy_move():
+    global enemy_x, enemy_y
+    if pause == False:
+        canvas.delete("enemy")
+        # Simple enemy movement logic maths i hate it
+        if enemy_alive == True:
+            x_dis = snake_x - enemy_x
+            y_dis = snake_y - enemy_y
+            if abs(x_dis) > abs(y_dis):
+                if x_dis > 0 and enemy_x < 380:
+                    enemy_x += enemy_speed
+                elif x_dis < 0 and enemy_x > 0:
+                    enemy_x -= enemy_speed
+            else:
+                if y_dis > 0 and enemy_y < 380:
+                    enemy_y += enemy_speed
+                elif y_dis < 0 and enemy_y > 0:
+                    enemy_y -= enemy_speed
+            canvas.create_oval(enemy_x, enemy_y, enemy_x + 20, enemy_y + 20, fill='red', tags='enemy')
+        else:
+            pass
+        root.after((500 * time), enemy_move)
+    else:
+        pass
+
+
+
+
+def player_attack(event=None):
+    global enemy_x, enemy_y, cooldown, can_attack, enemy_alive, enemy_health, xp, level, player_max_health, player_health, level_requirement, damage, time, pause
+    if pause == False:
+        # Only attack if we have the sword and it's not on cooldown
+        if not sword_in_inventory or not can_attack:
+            return
+
+
+        enemy_side_checker()
+       
+        if abs(snake_x - enemy_x) < 60 and abs(snake_y - enemy_y) < 60:
+            enemy_health -= damage
+            if enemy_health <= 0:
+                enemy_x = 1000
+                enemy_y = 1000
+                canvas.delete("enemy")
+                enemy_alive = False
+                print(f"Damage done! {damage}")
+                print("Enemy Slain!")
+                xp += 1
+               
+                # --- LEVEL UP LOGIC START ---
+                if xp >= level_requirement:
+                    pause = True
+                    # 1. Create and setup the popup
+                    popup = tk.Toplevel(root)
+                    popup.title("Level Up!")
+                    popup.grab_set() # "Pause" main window clicks/interactions
+                   
+                    # Internal function to handle the button click
+                    def apply_upgrade(upgrade_type):
+                        global damage, player_max_health
+                        if upgrade_type == "atk":
+                            damage += attack_upgrade
+                        elif upgrade_type == "hp":
+                            player_max_health += 10
+                            player_health = player_max_health
+                        pause = False
+                        popup.destroy() # This triggers the "unpause"
+
+
+                    tk.Label(popup, text="LEVEL UP! Choose an upgrade:").pack(pady=10)
+                    tk.Button(popup, text="Attack +2", command=lambda: apply_upgrade("atk")).pack(fill="x")
+                    tk.Button(popup, text="Health +10", command=lambda: apply_upgrade("hp")).pack(fill="x")
+                    pause = False
+                    root.wait_window(popup)
+
+
+                   
+                    level += 1
+                    level_requirement += 1
+                    enemy_health = level * 2.5
+               
+                wave_system()
+                cooldown = 2000
+            else:
+                print(f"Damage done! {damage}")
+                print(f"Enemy hit! Health remaining: {enemy_health}")
+        else:
+            cooldown = 500
+
+
+        can_attack = False
+        root.after((int(cooldown * time)), reset_cooldown)
+    else:
+        pass
+
+
+
+
+# origian part of that code above
+#big_number = 999999999999999999999999999999 # used so i can slow down the time for the level up window and yes if anyone waits for that time they can actually go flip themselves if they post a bug report because of this like come on who is wating that long
+# time = big_number * big_number * big_number i just found out you can just pause a window end me please
+           
+
+
+def reset_cooldown():
+    global can_attack
+    if pause == False:    
+        can_attack = True
+    else:
+        pass
+   
+def sword_on_side():
+    global sword_side, sword_x, sword_y
+    if pause == False:
+        sword_x = snake_x
+        sword_y = snake_y
+        if sword_side == "Right":
+            # Blade
+            canvas.create_rectangle(sword_x + 20, sword_y + 5, sword_x + 45, sword_y + 10, fill='grey', outline='black', tags='sword_attack')
+            # Crossguard
+            canvas.create_rectangle(sword_x + 20, sword_y, sword_x + 25, sword_y + 15, fill='brown', outline='black', tags='sword_attack')
+            root.after((100 * time), lambda: canvas.delete('sword_attack'))
+
+
+        elif sword_side == "Left":
+            # Blade
+            canvas.create_rectangle(sword_x - 25, sword_y + 5, sword_x, sword_y + 10, fill='grey', outline='black', tags='sword_attack')
+            # Crossguard
+            canvas.create_rectangle(sword_x - 5, sword_y, sword_x, sword_y + 15, fill='brown', outline='black', tags='sword_attack')
+            root.after((100 * time), lambda: canvas.delete('sword_attack'))
+
+
+        elif sword_side == "Up":
+            # Blade
+            canvas.create_rectangle(sword_x + 5, sword_y - 25, sword_x + 10, sword_y, fill='grey', outline='black', tags='sword_attack')
+            # Crossguard
+            canvas.create_rectangle(sword_x, sword_y - 10, sword_x + 15, sword_y - 5, fill='brown', outline='black', tags='sword_attack')
+            root.after((100 * time), lambda: canvas.delete('sword_attack'))
+
+
+        elif sword_side == "Down":
+            # Blade
+            canvas.create_rectangle(sword_x + 5, sword_y + 20, sword_x + 10, sword_y + 45, fill='grey', outline='black', tags='sword_attack')
+            # Crossguard
+            canvas.create_rectangle(sword_x, sword_y + 25, sword_x + 15, sword_y + 30, fill='brown', outline='black', tags='sword_attack')
+            root.after((100 * time), lambda: canvas.delete('sword_attack'))
+        # use this line when finished testing root.after(100, lambda: canvas.delete('sword_attack'))
+    else:
+        pass
+
+
+
+
+def wave_system():
+    global enemy_alive, enemy_x, enemy_y
+    if pause == False:
+        list_of_spawn_x = [20, 380]
+        list_of_spawn_y = [20, 380]
+        if enemy_alive == False:
+            enemy_x = random.choice(list_of_spawn_x)
+            enemy_y = random.choice(list_of_spawn_y)
+            canvas.create_oval(enemy_x, enemy_y, enemy_x + 20, enemy_y + 20, fill='red', tags='enemy')
+            enemy_alive = True
+    else:
+        pass
+
+
+def player_health_decrease():
+    global player_health
+    if pause == False:
+        player_health -= 1
+        root.after((100 * time), update_health)
+    else:
+        pass
+
+
+def update_health():
+    global player_health, snake_x, snake_y, enemy_x, enemy_y
+    if pause == False:
+        # Calculate distance
+        if abs(snake_x - enemy_x) < 30 and abs(snake_y - enemy_y) < 30:
+            if player_health > 0:
+                player_health_decrease()
+           
+           
+           
+            elif player_health <= 0:
+                player_health = 0
+                canvas.delete("health_bar_tag")
+                canvas.create_text(200, 200, text="Game Over", font=("Arial", 24), fill="red")
+                root.after((3000 * time), root.destroy)
+                return
+
+
+       
+            new_width = (player_health / player_max_health) * health_bar_width
+           
+            try:
+                canvas.coords(health_bar, 10, 10, 10 + new_width, 25)
+            except Exception:
+                pass
+
+
+        root.after((100 * time), update_health)
+    else: pass
+
+
+
+
+
+
+def enemy_side_checker():
+    global sword_side
+    if pause == False:
+        dx = enemy_x - snake_x
+        dy = enemy_y - snake_y
+       
+        if abs(dx) > abs(dy):
+            sword_side = "Right" if dx > 0 else "Left"
+            sword_on_side()
+        else:
+            sword_side = "Down" if dy > 0 else "Up"
+            sword_on_side()
+        print(f"Attacking towards: {sword_side}")
+    else:
+        pass
+
+
+def sword_position():
+    pass # developing sword model first
+
+
+    # original i put the sword model creator here above the packing of the canvas is am so silly
+
+
+def sword_pickup(event=None):
+    global sword_in_inventory
+    if pause == False:
+        if abs(snake_x - 300) < 30 and abs(snake_y - 100) < 30:
+            sword_in_inventory = True
+            canvas.delete('sword')
+    else:
+        pass
+
+
+root = tk.Tk()
+canvas = tk.Canvas(root, width=400, height=400, bg='white')
+canvas.pack()
+
+
+
+
+health_bar = canvas.create_rectangle(10, 10, 10 + health_bar_width, 25, fill="green")
+
+
+# Bind keys ONCE to the root window remeber this alex use this for god sake don't forget
+root.bind("<w>", change_dir)
+root.bind("<s>", change_dir)
+root.bind("<a>", change_dir)
+root.bind("<d>", change_dir)
+root.bind("<Up>", change_dir)
+root.bind("<Down>", change_dir)
+root.bind("<Right>", change_dir)
+root.bind("<Left>", change_dir)
+root.bind("<space>", player_attack)
+root.bind("<Button-1>", player_attack)
+root.bind("<e>", sword_pickup)
+
+
+# sword model creator
+canvas.create_rectangle(300, 100, 305, 125, fill='grey', outline='black', tags='sword')
+canvas.create_rectangle(295, 115, 310, 120, fill='brown', outline='black', tags='sword')  
+
+power_up_spawner()
+update_health()
+enemy_spawn()
+move_snake()
+enemy_move()
+root.mainloop()
+
+
+
+
